@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import {
   ArrowLeft,
   Bot,
@@ -73,6 +73,11 @@ type WorkItem = {
 }
 
 type MockShareState = 'private' | 'saved' | 'published' | 'complete'
+
+type MockPin = {
+  x: number
+  y: number
+}
 
 type UnmappedGoal = {
   title: string
@@ -317,6 +322,7 @@ function App() {
   const [mockDraftGenerated, setMockDraftGenerated] = useState(false)
   const [mockShareState, setMockShareState] = useState<MockShareState>('private')
   const [mockIteration, setMockIteration] = useState(0)
+  const [mockPin, setMockPin] = useState<MockPin | null>(null)
   const activeGoal = goals.find((goal) => goal.id === activeGoalId) ?? goals[0]
   const activeSubGoal = activeSubGoalIndex === null ? null : subGoals[activeSubGoalIndex]
   const activeMock = activeMockIndex === null ? null : mockCards[activeMockIndex]
@@ -330,6 +336,7 @@ function App() {
     setMockDraftGenerated(false)
     setMockShareState('private')
     setMockIteration(0)
+    setMockPin(null)
   }
 
   function enterSubGoal(index: number) {
@@ -356,16 +363,27 @@ function App() {
     setMockDraftGenerated(false)
     setMockShareState('private')
     setMockIteration(0)
+    setMockPin(null)
   }
 
-  function addMockPin() {
+  function placeMockComment(event: MouseEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = ((event.clientX - rect.left) / rect.width) * 100
+    const y = ((event.clientY - rect.top) / rect.height) * 100
+
+    setMockPin({
+      x: Math.min(Math.max(x, 8), 92),
+      y: Math.min(Math.max(y, 10), 86),
+    })
     setMockShareState('private')
-    if (!mockComment) {
-      setMockComment('Make the cue feel like a quiet bookmark, not an instruction.')
-    }
+    setMockDraftGenerated(false)
   }
 
   function regenerateMock() {
+    if (!mockComment.trim() || !mockPin) {
+      return
+    }
+
     setMockDraftGenerated(true)
     setMockShareState('private')
     setMockIteration((iteration) => iteration + 1)
@@ -802,13 +820,11 @@ function App() {
             </header>
 
             <div className="mock-review-body">
-              <button
+              <div
                 className={`mock-screen ${mockDraftGenerated ? 'is-regenerated' : ''} ${mockShareState === 'complete' ? 'is-complete' : ''}`}
-                type="button"
-                onClick={addMockPin}
-                aria-label="Add a comment to the mock"
+                aria-label="Mock comment canvas"
               >
-                <div className="mock-screen-content">
+                <div className="mock-screen-content" onClick={placeMockComment}>
                   <div className="mock-app-frame">
                     <aside className="mock-app-sidebar" aria-hidden="true">
                       <strong>S</strong>
@@ -846,57 +862,58 @@ function App() {
                     </main>
                   </div>
 
-                  {mockComment && (
-                    <div className="mock-post-it">
-                      <div>
-                        <StickyNote size={14} />
-                        <strong>Comment</strong>
+                  {mockPin && (
+                    <>
+                      <span className="mock-pin-dot" style={{ left: `${mockPin.x}%`, top: `${mockPin.y}%` }} />
+                      <div
+                      className="mock-post-it"
+                      onClick={(event) => event.stopPropagation()}
+                      style={{
+                          left: `${mockPin.x < 50 ? Math.max(mockPin.x - 30, 3) : Math.min(mockPin.x + 4, 58)}%`,
+                          top: `${mockPin.y < 50 ? Math.min(mockPin.y + 4, 68) : Math.max(mockPin.y - 30, 8)}%`,
+                        }}
+                      >
+                        <div>
+                          <StickyNote size={14} />
+                          <strong>Comment</strong>
+                        </div>
+                        <textarea
+                          value={mockComment}
+                          onChange={(event) => {
+                            setMockComment(event.target.value)
+                            setMockShareState('private')
+                            setMockDraftGenerated(false)
+                          }}
+                          placeholder="Say exactly what should change here."
+                        />
+                        <button className="save-comment" type="button" disabled={!mockComment.trim()} onClick={regenerateMock}>
+                          <WandSparkles size={14} />
+                          Save comment
+                        </button>
                       </div>
-                      <p>{mockComment}</p>
-                    </div>
+                    </>
                   )}
 
                   {mockDraftGenerated && (
                     <>
-                      <div className="mock-change-tag primary">
+                      <div
+                        className="mock-change-tag primary"
+                        style={mockPin ? { left: `${mockPin.x}%`, top: `${mockPin.y}%` } : undefined}
+                      >
                         <Sparkles size={12} />
-                        cue softened
+                        change made here
                       </div>
                       <div className="mock-change-tag secondary">
                         <Sparkles size={12} />
-                        comment preserved
+                        iteration saved
                       </div>
                       <div className="mock-draft-badge">Regenerated for you</div>
                     </>
                   )}
                 </div>
-              </button>
+              </div>
 
               <aside className="mock-review-side">
-                <section className="mock-review-card post-it-editor">
-                  <div className="review-card-heading">
-                    <p className="eyebrow">Post-it</p>
-                    <span>{mockComment ? 'Pinned' : 'Tap mock'}</span>
-                  </div>
-                  <textarea
-                    value={mockComment}
-                    onChange={(event) => {
-                      setMockComment(event.target.value)
-                      setMockShareState('private')
-                    }}
-                    placeholder="Tap the mock, then write what should change."
-                  />
-                  <button
-                    className="mock-regenerate"
-                    type="button"
-                    disabled={!mockComment.trim()}
-                    onClick={regenerateMock}
-                  >
-                    <WandSparkles size={14} />
-                    Make iteration
-                  </button>
-                </section>
-
                 <section className="mock-review-card">
                   <div className="review-card-heading">
                     <p className="eyebrow">Changes</p>
@@ -905,15 +922,15 @@ function App() {
                   <div className="change-list">
                     <div className={mockDraftGenerated ? 'is-done' : ''}>
                       <CheckCircle2 size={14} />
-                      <span>Move the cue away from the thread action.</span>
+                      <span>Use the exact pinned point as the change anchor.</span>
                     </div>
                     <div className={mockDraftGenerated ? 'is-done' : ''}>
                       <CheckCircle2 size={14} />
-                      <span>Keep the post-it attached to the reviewed area.</span>
+                      <span>Move the post-it if the comment point changes.</span>
                     </div>
                     <div className={mockDraftGenerated ? 'is-done' : ''}>
                       <CheckCircle2 size={14} />
-                      <span>Tag the generated version as visible only to you.</span>
+                      <span>Tag the generated change on the mock itself.</span>
                     </div>
                   </div>
                 </section>
@@ -924,13 +941,13 @@ function App() {
                     <span>{mockShareState === 'complete' ? 'Agreed' : 'Open'}</span>
                   </div>
                   <div className="iteration-rail">
-                    <div className="is-done">
+                    <div className={mockPin ? 'is-done' : ''}>
                       <span />
-                      <p>Comment placed</p>
+                      <p>Point selected</p>
                     </div>
                     <div className={mockDraftGenerated ? 'is-done' : ''}>
                       <span />
-                      <p>Iteration made</p>
+                      <p>Comment saved</p>
                     </div>
                     <div className={mockShareState === 'complete' ? 'is-done' : ''}>
                       <span />
