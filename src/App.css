@@ -1231,11 +1231,20 @@ button {
   pointer-events: none;
 }
 
-.mock-post-it div {
+.mock-post-it-header,
+.mock-post-it-header span {
   display: flex;
   align-items: center;
+}
+
+.mock-post-it-header {
+  justify-content: space-between;
   gap: 6px;
   color: #8b6814;
+}
+
+.mock-post-it-header span {
+  gap: 6px;
 }
 
 .mock-post-it strong {
@@ -1259,20 +1268,26 @@ button {
 }
 
 .save-comment {
-  min-height: 30px;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  min-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 10px;
+  padding: 0;
   border: 1px solid rgba(139, 104, 20, 0.28);
-  border-radius: 8px;
+  border-radius: 999px;
   color: #6f5413;
   background: rgba(255, 255, 255, 0.38);
   cursor: pointer;
-  font-size: 0.76rem;
-  font-weight: 850;
   pointer-events: auto;
+}
+
+.save-comment:hover,
+.save-comment:focus-visible {
+  border-color: rgba(139, 104, 20, 0.42);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .save-comment:disabled {

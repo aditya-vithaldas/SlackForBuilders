@@ -18,7 +18,6 @@ import {
   StickyNote,
   Upload,
   Target,
-  WandSparkles,
   X,
 } from 'lucide-react'
 import './App.css'
@@ -866,16 +865,28 @@ function App() {
                     <>
                       <span className="mock-pin-dot" style={{ left: `${mockPin.x}%`, top: `${mockPin.y}%` }} />
                       <div
-                      className="mock-post-it"
-                      onClick={(event) => event.stopPropagation()}
-                      style={{
+                        className="mock-post-it"
+                        onClick={(event) => event.stopPropagation()}
+                        style={{
                           left: `${mockPin.x < 50 ? Math.max(mockPin.x - 30, 3) : Math.min(mockPin.x + 4, 58)}%`,
                           top: `${mockPin.y < 50 ? Math.min(mockPin.y + 4, 68) : Math.max(mockPin.y - 30, 8)}%`,
                         }}
                       >
-                        <div>
-                          <StickyNote size={14} />
-                          <strong>Comment</strong>
+                        <div className="mock-post-it-header">
+                          <span>
+                            <StickyNote size={14} />
+                            <strong>Comment</strong>
+                          </span>
+                          <button
+                            className="save-comment"
+                            type="button"
+                            title="Save comment"
+                            aria-label="Save comment"
+                            disabled={!mockComment.trim()}
+                            onClick={regenerateMock}
+                          >
+                            <CheckCircle2 size={14} />
+                          </button>
                         </div>
                         <textarea
                           value={mockComment}
@@ -884,12 +895,14 @@ function App() {
                             setMockShareState('private')
                             setMockDraftGenerated(false)
                           }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' && !event.shiftKey && mockComment.trim()) {
+                              event.preventDefault()
+                              regenerateMock()
+                            }
+                          }}
                           placeholder="Say exactly what should change here."
                         />
-                        <button className="save-comment" type="button" disabled={!mockComment.trim()} onClick={regenerateMock}>
-                          <WandSparkles size={14} />
-                          Save comment
-                        </button>
                       </div>
                     </>
                   )}
