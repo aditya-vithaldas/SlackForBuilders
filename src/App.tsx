@@ -79,11 +79,37 @@ type WorkItem = {
   owner: string
 }
 
+type WorkTab = 'in-progress' | 'done' | 'debate'
+
+type ActiveWorkRoom = {
+  tab: WorkTab
+  index: number
+}
+
 type DebateItem = {
   title: string
   owner: string
   prompt: string
   replies: number
+}
+
+type WorkRoomDetail = {
+  title: string
+  stage: string
+  owner: string
+  statusPercent: number
+  statusNote: string
+  summary: string
+  videoUrl: string
+  videoTitle: string
+  videoMeta: string
+  captureLabel: string
+  walkthroughUrl: string
+  links: string[]
+  testsPassed: number
+  testsTotal: number
+  testNotes: string[]
+  discussion: Message[]
 }
 
 type MockShareState = 'private' | 'saved' | 'published' | 'complete'
@@ -247,14 +273,14 @@ const subGoals: SubGoal[] = [
     metricValue: '2',
     target: '5',
     targetBy: 'Jul 19',
-    customerFeedbackSummary: 'Reviewers trust generated builds when proof, mocks, and open questions live with the sub-goal instead of scattering across channels.',
+    customerFeedbackSummary: 'Reviewers trust generated builds when proof, user experience, and open questions live with the sub-goal instead of scattering across channels.',
     customerFeedbackSource: {
       label: 'Build proof interviews',
       href: 'https://example.com/research/build-proof-interviews',
     },
     customerFeedback: [
       { sentiment: 'negative', text: 'Generated builds feel risky without proof.', respondents: 16 },
-      { sentiment: 'positive', text: 'Mocks beside discussion help review speed.', respondents: 12 },
+      { sentiment: 'positive', text: 'User experience beside discussion helps review speed.', respondents: 12 },
       { sentiment: 'negative', text: 'Test notes get lost outside the sub-goal.', respondents: 6 },
       { sentiment: 'positive', text: 'Seeing what changed next to the decision makes review faster.', respondents: 9 },
       { sentiment: 'negative', text: 'People still need a place to challenge the direction before it ships.', respondents: 5 },
@@ -267,22 +293,22 @@ const subGoals: SubGoal[] = [
         replies: 9,
       },
       {
-        title: 'Should mocks require agreement?',
+        title: 'Should UX direction require agreement?',
         owner: 'Dev',
-        prompt: 'The group needs to challenge direction without turning every mock into a formal approval gate.',
+        prompt: 'The group needs to challenge direction without turning every UX decision into a formal approval gate.',
         replies: 7,
       },
     ],
     workInProgress: [
       { title: 'Build proof summary', completion: 58, checkedIn: 'Checked in 32m ago', owner: 'Nia' },
-      { title: 'Mocks beside thread', completion: 46, checkedIn: 'Checked in today', owner: 'Kiran' },
+      { title: 'User experience beside thread', completion: 46, checkedIn: 'Checked in today', owner: 'Kiran' },
       { title: 'Review notes attachment', completion: 21, checkedIn: 'Needs check-in', owner: 'Maya' },
     ],
     completedWork: [
       { title: 'Sub-goal conversation shell', completion: 100, checkedIn: 'Yesterday', owner: 'Dev' },
       { title: 'Right rail evidence layout', completion: 100, checkedIn: '2 days ago', owner: 'Kiran' },
     ],
-    links: ['Proof card mock', 'Build evidence examples', 'Review checklist'],
+    links: ['Proof card UX', 'Build evidence examples', 'Review checklist'],
   },
 ]
 
@@ -385,6 +411,124 @@ function avatarInitials(name: string) {
     .slice(0, 2)
 }
 
+function toneForPerson(name: string) {
+  if (name === 'Kiran') return 'teal'
+  if (name === 'Nia') return 'amber'
+  if (name === 'Dev') return 'green'
+  return 'berry'
+}
+
+function workTabLabel(tab: WorkTab) {
+  if (tab === 'in-progress') return 'In progress'
+  if (tab === 'done') return 'Done'
+  return 'Debate'
+}
+
+function slugifyFeature(title: string) {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+}
+
+function buildWorkRoomDetail(subGoal: SubGoal, room: ActiveWorkRoom): WorkRoomDetail {
+  const stage = workTabLabel(room.tab)
+  const source =
+    room.tab === 'debate'
+      ? subGoal.debateItems[room.index]
+      : room.tab === 'done'
+        ? subGoal.completedWork[room.index]
+        : subGoal.workInProgress[room.index]
+  const title = source.title
+  const owner = source.owner
+  const statusPercent =
+    room.tab === 'debate'
+      ? 38 + room.index * 9
+      : 'completion' in source
+        ? source.completion
+        : 50
+  const testsTotal = room.tab === 'done' ? 6 : room.tab === 'debate' ? 4 : 5
+  const testsPassed =
+    room.tab === 'done'
+      ? testsTotal
+      : room.tab === 'debate'
+        ? 1 + room.index
+        : Math.max(2, Math.round((statusPercent / 100) * testsTotal))
+  const summary =
+    room.tab === 'debate'
+      ? 'prompt' in source
+        ? source.prompt
+        : ''
+      : `${owner} is carrying this from the sub-goal into a reviewable experience with proof and test notes attached.`
+  const slug = slugifyFeature(title)
+
+  return {
+    title,
+    stage,
+    owner,
+    statusPercent,
+    statusNote:
+      room.tab === 'done'
+        ? 'Ready to reference'
+        : room.tab === 'debate'
+          ? 'Open for direction'
+          : 'Actively being built',
+    summary,
+    videoUrl: '/test-captures/latest-feature-capture.webm',
+    videoTitle: `${title} end-to-end walkthrough`,
+    videoMeta:
+      room.tab === 'done'
+        ? 'Recorded final behavior'
+        : room.tab === 'debate'
+          ? 'Draft flow for discussion'
+          : 'Latest working path',
+    captureLabel: 'Latest test script automation capture',
+    walkthroughUrl: `/?check=rail&feature=${slug}`,
+    links: [
+      `${title} experience link`,
+      `${subGoal.title} test notes`,
+      `${owner} implementation thread`,
+    ],
+    testsPassed,
+    testsTotal,
+    testNotes:
+      room.tab === 'done'
+        ? ['Happy path verified', 'Keyboard path covered', 'Regression pass attached']
+        : room.tab === 'debate'
+          ? ['Decision cases listed', 'Risk cases need owner', 'Test plan awaiting direction']
+          : ['Primary path covered', 'Edge cases in progress', 'Visual QA pending'],
+    discussion: [
+      {
+        author: owner,
+        role: room.tab === 'debate' ? 'Lead' : 'Owner',
+        time: '11:04 AM',
+        tone: toneForPerson(owner),
+        body:
+          room.tab === 'debate'
+            ? `I pulled this into its own room so the debate can stay tied to the experience, test plan, and decision record.`
+            : `I pulled the latest ${title.toLowerCase()} path here so review can happen against the same end-to-end experience and test coverage.`,
+        replies: room.tab === 'done' ? 2 : 4,
+      },
+      {
+        author: 'Nia',
+        role: 'Eng',
+        time: '11:12 AM',
+        tone: 'amber',
+        body: `The visible path and the test notes should move together. If the status changes, this room should be the place that explains why.`,
+        replies: 3,
+      },
+      {
+        author: 'Maya',
+        role: 'PM',
+        time: '11:18 AM',
+        tone: 'berry',
+        body:
+          room.tab === 'done'
+            ? 'This is enough proof for me to reference in the next customer readout.'
+            : 'Can we keep the discussion anchored on what a user actually sees, then decide the remaining work from there?',
+        replies: 1,
+      },
+    ],
+  }
+}
+
 function App() {
   const [goalNavOpen, setGoalNavOpen] = useState(false)
   const [activeGoalId] = useState('context')
@@ -393,6 +537,8 @@ function App() {
   const [unmappedOpen, setUnmappedOpen] = useState(false)
   const [customerFeedbackOpen, setCustomerFeedbackOpen] = useState(false)
   const [workOpen, setWorkOpen] = useState(false)
+  const [activeWorkTab, setActiveWorkTab] = useState<WorkTab>('in-progress')
+  const [activeWorkRoom, setActiveWorkRoom] = useState<ActiveWorkRoom | null>(null)
   const [mocksOpen, setMocksOpen] = useState(false)
   const [linksOpen, setLinksOpen] = useState(false)
   const [activeMockIndex, setActiveMockIndex] = useState<number | null>(null)
@@ -404,6 +550,7 @@ function App() {
   const activeGoal = goals.find((goal) => goal.id === activeGoalId) ?? goals[0]
   const activeSubGoal = activeSubGoalIndex === null ? null : subGoals[activeSubGoalIndex]
   const activeMock = activeMockIndex === null ? null : mockCards[activeMockIndex]
+  const activeWorkDetail = activeSubGoal && activeWorkRoom ? buildWorkRoomDetail(activeSubGoal, activeWorkRoom) : null
   const inSubGoal = Boolean(activeSubGoal)
   const goalChartActualX = 8 + activeGoal.actualLevel * 1.24
   const goalChartTargetX = 8 + activeGoal.targetLevel * 1.24
@@ -433,6 +580,8 @@ function App() {
     setExpandedSubGoal(null)
     setCustomerFeedbackOpen(false)
     setWorkOpen(false)
+    setActiveWorkTab('in-progress')
+    setActiveWorkRoom(null)
     setMocksOpen(false)
     setLinksOpen(false)
     resetMockReview()
@@ -443,6 +592,8 @@ function App() {
     setActiveSubGoalIndex(null)
     setCustomerFeedbackOpen(false)
     setWorkOpen(false)
+    setActiveWorkTab('in-progress')
+    setActiveWorkRoom(null)
     setMocksOpen(false)
     setLinksOpen(false)
     resetMockReview()
@@ -456,6 +607,13 @@ function App() {
     setMockShareState('private')
     setMockIteration(0)
     setMockPin(null)
+  }
+
+  function openWorkRoom(tab: WorkTab, index: number) {
+    setActiveWorkTab(tab)
+    setActiveWorkRoom({ tab, index })
+    setWorkOpen(true)
+    window.scrollTo(0, 0)
   }
 
   function placeMockComment(event: MouseEvent<HTMLDivElement>) {
@@ -538,46 +696,94 @@ function App() {
         {activeSubGoal ? (
           <>
             <header className="subgoal-header">
-              <button className="back-link" type="button" onClick={leaveSubGoal}>
+              <button
+                className="back-link"
+                type="button"
+                onClick={activeWorkDetail ? () => setActiveWorkRoom(null) : leaveSubGoal}
+              >
                 <ArrowLeft size={15} />
-                Chat
+                {activeWorkDetail ? 'Sub-goal' : 'Chat'}
               </button>
               <div className="subgoal-title">
-                <p className="eyebrow">Sub-goal</p>
-                <h2>{activeSubGoal.title}</h2>
+                <p className="eyebrow">{activeWorkDetail ? `${activeWorkDetail.stage} room` : 'Sub-goal'}</p>
+                <h2>{activeWorkDetail?.title ?? activeSubGoal.title}</h2>
               </div>
               <div className="subgoal-metric">
-                <span>{activeSubGoal.metricLabel}</span>
-                <strong>{activeSubGoal.metricValue}</strong>
-                <em>target {activeSubGoal.target} by {activeSubGoal.targetBy}</em>
+                {activeWorkDetail ? (
+                  <>
+                    <span>{activeWorkDetail.statusNote}</span>
+                    <strong>{activeWorkDetail.statusPercent}%</strong>
+                    <em>{activeWorkDetail.owner}</em>
+                  </>
+                ) : (
+                  <>
+                    <span>{activeSubGoal.metricLabel}</span>
+                    <strong>{activeSubGoal.metricValue}</strong>
+                    <em>target {activeSubGoal.target} by {activeSubGoal.targetBy}</em>
+                  </>
+                )}
               </div>
             </header>
 
             <section className="subgoal-content">
-              <div className="subgoal-chat">
-                <div className="section-mini-heading">
-                  <h3>Conversation</h3>
-                  <span>{subGoalConversation.length} updates</span>
-                </div>
-                {subGoalConversation.map((message) => (
-                  <article className="message-row" key={`${message.author}-${message.time}`}>
-                    <div className={`avatar ${message.tone}`}>{avatarInitials(message.author)}</div>
-                    <div className="message-body">
-                      <div className="message-meta">
-                        <strong>{message.author}</strong>
-                        <span>{message.role}</span>
-                        <time>{message.time}</time>
-                      </div>
-                      <p>{message.body}</p>
-                      {message.replies && (
-                        <div className="message-footer">
-                          <button type="button">{message.replies} replies</button>
-                        </div>
-                      )}
+              {activeWorkDetail ? (
+                <div className="subgoal-chat work-room-chat">
+                  <div className="work-room-context">
+                    <div>
+                      <p className="eyebrow">Focused room</p>
+                      <strong>{activeWorkDetail.summary}</strong>
                     </div>
-                  </article>
-                ))}
-              </div>
+                    <span className="person-pill">{activeWorkDetail.owner}</span>
+                  </div>
+                  <div className="section-mini-heading">
+                    <h3>Discussion</h3>
+                    <span>{activeWorkDetail.discussion.length} updates</span>
+                  </div>
+                  {activeWorkDetail.discussion.map((message) => (
+                    <article className="message-row" key={`${message.author}-${message.time}`}>
+                      <div className={`avatar ${message.tone}`}>{avatarInitials(message.author)}</div>
+                      <div className="message-body">
+                        <div className="message-meta">
+                          <strong>{message.author}</strong>
+                          <span>{message.role}</span>
+                          <time>{message.time}</time>
+                        </div>
+                        <p>{message.body}</p>
+                        {message.replies && (
+                          <div className="message-footer">
+                            <button type="button">{message.replies} replies</button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="subgoal-chat">
+                  <div className="section-mini-heading">
+                    <h3>Conversation</h3>
+                    <span>{subGoalConversation.length} updates</span>
+                  </div>
+                  {subGoalConversation.map((message) => (
+                    <article className="message-row" key={`${message.author}-${message.time}`}>
+                      <div className={`avatar ${message.tone}`}>{avatarInitials(message.author)}</div>
+                      <div className="message-body">
+                        <div className="message-meta">
+                          <strong>{message.author}</strong>
+                          <span>{message.role}</span>
+                          <time>{message.time}</time>
+                        </div>
+                        <p>{message.body}</p>
+                        {message.replies && (
+                          <div className="message-footer">
+                            <button type="button">{message.replies} replies</button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         ) : (
@@ -655,6 +861,96 @@ function App() {
 
       {activeSubGoal && (
         <aside className="experience-rail" aria-label="Build and experience">
+          {activeWorkDetail ? (
+            <>
+              <section className="experience-card work-detail-card">
+                <div className="room-detail-head">
+                  <div>
+                    <p className="eyebrow">{activeWorkDetail.stage}</p>
+                    <h3>{activeWorkDetail.title}</h3>
+                  </div>
+                  <button type="button" onClick={() => setActiveWorkRoom(null)}>
+                    Work list
+                  </button>
+                </div>
+                <div className="room-status-meter">
+                  <div>
+                    <strong>{activeWorkDetail.statusPercent}%</strong>
+                    <span>{activeWorkDetail.statusNote}</span>
+                  </div>
+                  <i aria-hidden="true">
+                    <span style={{ width: `${activeWorkDetail.statusPercent}%` }} />
+                  </i>
+                </div>
+                <div className="room-owner-line">
+                  <span className="person-pill">{activeWorkDetail.owner}</span>
+                  <em>{activeWorkDetail.stage}</em>
+                </div>
+              </section>
+
+              <section className="experience-card work-detail-card">
+                <p className="eyebrow">End-to-end experience</p>
+                <div className="experience-video-frame">
+                  <video
+                    aria-label={activeWorkDetail.videoTitle}
+                    controls
+                    muted
+                    playsInline
+                    preload="metadata"
+                    src={activeWorkDetail.videoUrl}
+                  />
+                </div>
+                <div className="capture-meta">
+                  <strong>{activeWorkDetail.videoTitle}</strong>
+                  <span>{activeWorkDetail.captureLabel}</span>
+                  <p>{activeWorkDetail.videoMeta}</p>
+                </div>
+                <a className="self-walkthrough-link" href={activeWorkDetail.walkthroughUrl}>
+                  <ExternalLink size={13} />
+                  <span>Open interactive walkthrough</span>
+                </a>
+                <div className="artifact-link-list">
+                  {activeWorkDetail.links.map((link) => (
+                    <a href="#experience-link" key={link}>
+                      <Link2 size={13} />
+                      <span>{link}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+
+              <section className="experience-card work-detail-card">
+                <div className="coverage-head">
+                  <p className="eyebrow">Test coverage</p>
+                  <strong>
+                    {activeWorkDetail.testsPassed}/{activeWorkDetail.testsTotal}
+                  </strong>
+                </div>
+                <div className="coverage-meter" aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${Math.round((activeWorkDetail.testsPassed / activeWorkDetail.testsTotal) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="coverage-list">
+                  {activeWorkDetail.testNotes.map((note, index) => (
+                    <div key={note}>
+                      <CheckCircle2 size={14} />
+                      <span>{note}</span>
+                      <em>{index < activeWorkDetail.testsPassed ? 'Covered' : 'Open'}</em>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="experience-card work-detail-card">
+                <p className="eyebrow">Discussion</p>
+                <p>{activeWorkDetail.discussion.length} focused updates are open in the middle conversation.</p>
+              </section>
+            </>
+          ) : (
+            <>
           <section className="experience-card">
             <p className="eyebrow">Outcome</p>
             <h3>{activeSubGoal.summary}</h3>
@@ -724,15 +1020,97 @@ function App() {
               </button>
             </div>
             {workOpen && (
-              <>
-                <div className="work-group">
-                  <div className="work-group-heading">
-                    <p className="eyebrow">In debate</p>
-                    <span>{activeSubGoal.debateItems.length}</span>
-                  </div>
+              <div className="work-tabs-shell">
+                <div className="work-tabs" role="tablist" aria-label="Work status">
+                  {[
+                    { id: 'in-progress', label: 'In progress', count: activeSubGoal.workInProgress.length },
+                    { id: 'done', label: 'Done', count: activeSubGoal.completedWork.length },
+                    { id: 'debate', label: 'Debate', count: activeSubGoal.debateItems.length },
+                  ].map((tab) => (
+                    <button
+                      aria-controls={`work-panel-${tab.id}`}
+                      aria-selected={activeWorkTab === tab.id}
+                      className={activeWorkTab === tab.id ? 'is-active' : ''}
+                      id={`work-tab-${tab.id}`}
+                      key={tab.id}
+                      onClick={() => {
+                        setActiveWorkTab(tab.id as WorkTab)
+                        setActiveWorkRoom(null)
+                      }}
+                      role="tab"
+                      type="button"
+                    >
+                      <span>{tab.label}</span>
+                      <strong>{tab.count}</strong>
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  aria-labelledby={`work-tab-${activeWorkTab}`}
+                  className="work-tab-panel"
+                  id={`work-panel-${activeWorkTab}`}
+                  role="tabpanel"
+                >
+                  {activeWorkTab === 'in-progress' && (
+                    <div className="work-list">
+                      {activeSubGoal.workInProgress.map((item, index) => (
+                        <button
+                          className={`work-item ${activeWorkRoom?.tab === 'in-progress' && activeWorkRoom.index === index ? 'is-selected' : ''}`}
+                          key={item.title}
+                          onClick={() => openWorkRoom('in-progress', index)}
+                          type="button"
+                        >
+                          <div className="work-item-top">
+                            <strong>{item.title}</strong>
+                            <span className="person-pill">{item.owner}</span>
+                          </div>
+                          <div className="work-progress" aria-hidden="true">
+                            <span style={{ width: `${item.completion}%` }} />
+                          </div>
+                          <div className="work-meta-line">
+                          <em>{item.checkedIn}</em>
+                          <span>{item.completion}%</span>
+                        </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeWorkTab === 'done' && (
+                    <div className="work-list">
+                      {activeSubGoal.completedWork.map((item, index) => (
+                        <button
+                          className={`work-item is-complete ${activeWorkRoom?.tab === 'done' && activeWorkRoom.index === index ? 'is-selected' : ''}`}
+                          key={item.title}
+                          onClick={() => openWorkRoom('done', index)}
+                          type="button"
+                        >
+                          <div className="work-item-top">
+                            <strong>{item.title}</strong>
+                            <span className="person-pill">{item.owner}</span>
+                          </div>
+                          <div className="work-progress" aria-hidden="true">
+                            <span style={{ width: `${item.completion}%` }} />
+                          </div>
+                          <div className="work-meta-line">
+                          <em>{item.checkedIn}</em>
+                          <span>{item.completion}%</span>
+                        </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeWorkTab === 'debate' && (
                   <div className="work-list">
-                    {activeSubGoal.debateItems.map((item) => (
-                      <article className="work-item debate-item" key={item.title}>
+                    {activeSubGoal.debateItems.map((item, index) => (
+                      <button
+                        className={`work-item debate-item ${activeWorkRoom?.tab === 'debate' && activeWorkRoom.index === index ? 'is-selected' : ''}`}
+                        key={item.title}
+                        onClick={() => openWorkRoom('debate', index)}
+                        type="button"
+                      >
                         <div className="work-item-top">
                           <strong>{item.title}</strong>
                           <span className="person-pill">{item.owner}</span>
@@ -740,70 +1118,23 @@ function App() {
                         <p>{item.prompt}</p>
                         <div className="debate-footer">
                           <span>{item.replies} replies</span>
-                          <button type="button">Join debate</button>
+                          <em>Open room</em>
                         </div>
-                      </article>
+                      </button>
                     ))}
                   </div>
+                  )}
                 </div>
-
-                <div className="work-group">
-                  <div className="work-group-heading">
-                    <p className="eyebrow">WIP</p>
-                    <span>{activeSubGoal.workInProgress.length}</span>
-                  </div>
-                  <div className="work-list">
-                    {activeSubGoal.workInProgress.map((item) => (
-                      <article className="work-item" key={item.title}>
-                        <div className="work-item-top">
-                          <strong>{item.title}</strong>
-                          <span className="person-pill">{item.owner}</span>
-                        </div>
-                        <div className="work-progress" aria-hidden="true">
-                          <span style={{ width: `${item.completion}%` }} />
-                        </div>
-                        <div className="work-meta-line">
-                          <em>{item.checkedIn}</em>
-                          <span>{item.completion}%</span>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="work-group">
-                  <div className="work-group-heading">
-                    <p className="eyebrow">Done</p>
-                    <span>{activeSubGoal.completedWork.length}</span>
-                  </div>
-                  <div className="work-list">
-                    {activeSubGoal.completedWork.map((item) => (
-                      <article className="work-item is-complete" key={item.title}>
-                        <div className="work-item-top">
-                          <strong>{item.title}</strong>
-                          <span className="person-pill">{item.owner}</span>
-                        </div>
-                        <div className="work-progress" aria-hidden="true">
-                          <span style={{ width: `${item.completion}%` }} />
-                        </div>
-                        <div className="work-meta-line">
-                          <em>{item.checkedIn}</em>
-                          <span>{item.completion}%</span>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-              </>
+              </div>
             )}
           </section>
 
           <section className={`experience-card mocks-card ${mocksOpen ? 'is-open' : ''}`}>
             <div className="rail-section-head">
               <div>
-                <p className="eyebrow">Mocks</p>
+                <p className="eyebrow">User Experience</p>
                 <div className="rail-counts">
-                  <span className="count-pill">{mockCards.length} mocks</span>
+                  <span className="count-pill">{mockCards.length} items</span>
                 </div>
               </div>
               <button type="button" onClick={() => setMocksOpen((open) => !open)}>
@@ -864,9 +1195,11 @@ function App() {
             <p className="eyebrow">Build conversation</p>
             <article>
               <strong>Dev</strong>
-              <p>@claude build this out from the outcome, metric, customer feedback, and mocks above.</p>
+              <p>@claude build this out from the outcome, metric, customer feedback, and user experience above.</p>
             </article>
           </section>
+            </>
+          )}
         </aside>
       )}
 
@@ -958,7 +1291,7 @@ function App() {
           <section className="mock-review-panel">
             <header className="mock-review-header">
               <div>
-                <p className="eyebrow">Mock review</p>
+                <p className="eyebrow">User experience review</p>
                 <h2>{activeMock.title}</h2>
               </div>
               <div className="mock-review-actions">
@@ -972,7 +1305,7 @@ function App() {
                       ? 'Saved'
                       : 'Private draft'}
                 </span>
-                <button className="icon-button" type="button" title="Close mock review" onClick={resetMockReview}>
+                <button className="icon-button" type="button" title="Close user experience review" onClick={resetMockReview}>
                   <X size={17} />
                 </button>
               </div>
@@ -981,7 +1314,7 @@ function App() {
             <div className="mock-review-body">
               <div
                 className={`mock-screen ${mockDraftGenerated ? 'is-regenerated' : ''} ${mockShareState === 'complete' ? 'is-complete' : ''}`}
-                aria-label="Mock comment canvas"
+                aria-label="User experience comment canvas"
               >
                 <div className="mock-screen-content" onClick={placeMockComment}>
                   <div className="mock-app-frame">
@@ -1103,7 +1436,7 @@ function App() {
                     </div>
                     <div className={mockDraftGenerated ? 'is-done' : ''}>
                       <CheckCircle2 size={14} />
-                      <span>Tag the generated change on the mock itself.</span>
+                      <span>Tag the generated change on the experience itself.</span>
                     </div>
                   </div>
                 </section>
