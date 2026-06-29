@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  ExternalLink,
   Hash,
   Image,
   Link2,
@@ -53,7 +54,13 @@ type SubGoal = {
   metricValue: string
   target: string
   targetBy: string
+  customerFeedbackSummary: string
+  customerFeedbackSource: {
+    label: string
+    href: string
+  }
   customerFeedback: CustomerFeedback[]
+  debateItems: DebateItem[]
   workInProgress: WorkItem[]
   completedWork: WorkItem[]
   links: string[]
@@ -69,6 +76,14 @@ type WorkItem = {
   title: string
   completion: number
   checkedIn: string
+  owner: string
+}
+
+type DebateItem = {
+  title: string
+  owner: string
+  prompt: string
+  replies: number
 }
 
 type MockShareState = 'private' | 'saved' | 'published' | 'complete'
@@ -140,20 +155,40 @@ const subGoals: SubGoal[] = [
     metricValue: '-18%',
     target: '-40%',
     targetBy: 'Aug 15',
+    customerFeedbackSummary: 'Users like calm cues when they explain themselves and can be deferred; the biggest concern is interruption during early brainstorming.',
+    customerFeedbackSource: {
+      label: 'June nudge research',
+      href: 'https://example.com/research/june-nudge-feedback',
+    },
     customerFeedback: [
       { sentiment: 'negative', text: 'Early prompts interrupt brainstorming.', respondents: 18 },
       { sentiment: 'positive', text: 'Small cues feel acceptable if easy to ignore.', respondents: 11 },
       { sentiment: 'negative', text: 'Teams miss why a suggestion appeared.', respondents: 9 },
       { sentiment: 'positive', text: 'Review-later behavior feels safer.', respondents: 7 },
+      { sentiment: 'negative', text: 'The cue needs a clear reason before anyone trusts it.', respondents: 6 },
+    ],
+    debateItems: [
+      {
+        title: 'Should cue reasons show inline?',
+        owner: 'Kiran',
+        prompt: 'Inline rationale is helpful, but may make the cue feel heavier than the moment needs.',
+        replies: 8,
+      },
+      {
+        title: 'When should dismissed cues return?',
+        owner: 'Nia',
+        prompt: 'Memory is useful, but teams need a way to revive a cue after the thread settles.',
+        replies: 5,
+      },
     ],
     workInProgress: [
-      { title: 'Hover cue copy and affordance', completion: 62, checkedIn: 'Checked in 18m ago' },
-      { title: 'Marked message range drawer', completion: 44, checkedIn: 'Checked in today' },
-      { title: 'Dismissed cue memory', completion: 28, checkedIn: 'Needs check-in' },
+      { title: 'Hover cue copy and affordance', completion: 62, checkedIn: 'Checked in 18m ago', owner: 'Kiran' },
+      { title: 'Marked message range drawer', completion: 44, checkedIn: 'Checked in today', owner: 'Nia' },
+      { title: 'Dismissed cue memory', completion: 28, checkedIn: 'Needs check-in', owner: 'Dev' },
     ],
     completedWork: [
-      { title: 'Collapsed cue baseline', completion: 100, checkedIn: 'Yesterday' },
-      { title: 'Conversation range sample', completion: 100, checkedIn: '2 days ago' },
+      { title: 'Collapsed cue baseline', completion: 100, checkedIn: 'Yesterday', owner: 'Kiran' },
+      { title: 'Conversation range sample', completion: 100, checkedIn: '2 days ago', owner: 'Nia' },
     ],
     links: ['Figma cue states', 'Conversation samples', 'Nudge copy draft'],
   },
@@ -166,19 +201,40 @@ const subGoals: SubGoal[] = [
     metricValue: '11',
     target: '24',
     targetBy: 'Jul 30',
+    customerFeedbackSummary: 'Goal context is working best as a quiet orientation layer; participants reject anything that reads like a dashboard inside chat.',
+    customerFeedbackSource: {
+      label: 'Goal cue study',
+      href: 'https://example.com/research/goal-cue-study',
+    },
     customerFeedback: [
       { sentiment: 'positive', text: 'Goal cue helps orientation without leaving chat.', respondents: 13 },
       { sentiment: 'negative', text: 'Large headers feel like dashboards.', respondents: 10 },
       { sentiment: 'positive', text: 'Side nav is preferred for deeper context.', respondents: 8 },
+      { sentiment: 'negative', text: 'Metric detail should not compete with the conversation.', respondents: 7 },
+      { sentiment: 'positive', text: 'A tiny cue makes it easier to rejoin after time away.', respondents: 6 },
+    ],
+    debateItems: [
+      {
+        title: 'Where should metric detail live?',
+        owner: 'Maya',
+        prompt: 'The cue needs enough signal to orient people, but richer metric context may belong in the side nav only.',
+        replies: 6,
+      },
+      {
+        title: 'Should unmapped items be visible by default?',
+        owner: 'Dev',
+        prompt: 'The team wants drift surfaced, but not in a way that makes every message feel audited.',
+        replies: 4,
+      },
     ],
     workInProgress: [
-      { title: 'Goal cue hover state', completion: 72, checkedIn: 'Checked in today' },
-      { title: 'Metric line graph polish', completion: 51, checkedIn: 'Checked in 1h ago' },
-      { title: 'Unmapped collapsed state', completion: 36, checkedIn: 'Needs check-in' },
+      { title: 'Goal cue hover state', completion: 72, checkedIn: 'Checked in today', owner: 'Kiran' },
+      { title: 'Metric line graph polish', completion: 51, checkedIn: 'Checked in 1h ago', owner: 'Maya' },
+      { title: 'Unmapped collapsed state', completion: 36, checkedIn: 'Needs check-in', owner: 'Dev' },
     ],
     completedWork: [
-      { title: 'Side-nav entry behavior', completion: 100, checkedIn: 'Yesterday' },
-      { title: 'Tiny goal cue placement', completion: 100, checkedIn: '2 days ago' },
+      { title: 'Side-nav entry behavior', completion: 100, checkedIn: 'Yesterday', owner: 'Nia' },
+      { title: 'Tiny goal cue placement', completion: 100, checkedIn: '2 days ago', owner: 'Kiran' },
     ],
     links: ['Header exploration', 'Goal cue rationale', 'Metric copy notes'],
   },
@@ -191,19 +247,40 @@ const subGoals: SubGoal[] = [
     metricValue: '2',
     target: '5',
     targetBy: 'Jul 19',
+    customerFeedbackSummary: 'Reviewers trust generated builds when proof, mocks, and open questions live with the sub-goal instead of scattering across channels.',
+    customerFeedbackSource: {
+      label: 'Build proof interviews',
+      href: 'https://example.com/research/build-proof-interviews',
+    },
     customerFeedback: [
       { sentiment: 'negative', text: 'Generated builds feel risky without proof.', respondents: 16 },
       { sentiment: 'positive', text: 'Mocks beside discussion help review speed.', respondents: 12 },
       { sentiment: 'negative', text: 'Test notes get lost outside the sub-goal.', respondents: 6 },
+      { sentiment: 'positive', text: 'Seeing what changed next to the decision makes review faster.', respondents: 9 },
+      { sentiment: 'negative', text: 'People still need a place to challenge the direction before it ships.', respondents: 5 },
+    ],
+    debateItems: [
+      {
+        title: 'What proof is enough before shipping?',
+        owner: 'Nia',
+        prompt: 'Screenshots and test notes may be enough for small changes, but generated flows need stronger proof.',
+        replies: 9,
+      },
+      {
+        title: 'Should mocks require agreement?',
+        owner: 'Dev',
+        prompt: 'The group needs to challenge direction without turning every mock into a formal approval gate.',
+        replies: 7,
+      },
     ],
     workInProgress: [
-      { title: 'Build proof summary', completion: 58, checkedIn: 'Checked in 32m ago' },
-      { title: 'Mocks beside thread', completion: 46, checkedIn: 'Checked in today' },
-      { title: 'Review notes attachment', completion: 21, checkedIn: 'Needs check-in' },
+      { title: 'Build proof summary', completion: 58, checkedIn: 'Checked in 32m ago', owner: 'Nia' },
+      { title: 'Mocks beside thread', completion: 46, checkedIn: 'Checked in today', owner: 'Kiran' },
+      { title: 'Review notes attachment', completion: 21, checkedIn: 'Needs check-in', owner: 'Maya' },
     ],
     completedWork: [
-      { title: 'Sub-goal conversation shell', completion: 100, checkedIn: 'Yesterday' },
-      { title: 'Right rail evidence layout', completion: 100, checkedIn: '2 days ago' },
+      { title: 'Sub-goal conversation shell', completion: 100, checkedIn: 'Yesterday', owner: 'Dev' },
+      { title: 'Right rail evidence layout', completion: 100, checkedIn: '2 days ago', owner: 'Kiran' },
     ],
     links: ['Proof card mock', 'Build evidence examples', 'Review checklist'],
   },
@@ -316,6 +393,8 @@ function App() {
   const [unmappedOpen, setUnmappedOpen] = useState(false)
   const [customerFeedbackOpen, setCustomerFeedbackOpen] = useState(false)
   const [workOpen, setWorkOpen] = useState(false)
+  const [mocksOpen, setMocksOpen] = useState(false)
+  const [linksOpen, setLinksOpen] = useState(false)
   const [activeMockIndex, setActiveMockIndex] = useState<number | null>(null)
   const [mockComment, setMockComment] = useState('')
   const [mockDraftGenerated, setMockDraftGenerated] = useState(false)
@@ -328,6 +407,16 @@ function App() {
   const inSubGoal = Boolean(activeSubGoal)
   const goalChartActualX = 8 + activeGoal.actualLevel * 1.24
   const goalChartTargetX = 8 + activeGoal.targetLevel * 1.24
+  const feedbackCounts = activeSubGoal?.customerFeedback.reduce(
+    (counts, item) => ({
+      ...counts,
+      [item.sentiment]: counts[item.sentiment] + 1,
+    }),
+    { positive: 0, negative: 0 } as Record<CustomerFeedback['sentiment'], number>,
+  ) ?? { positive: 0, negative: 0 }
+  const activeWorkCount = activeSubGoal
+    ? activeSubGoal.workInProgress.length + activeSubGoal.debateItems.length
+    : 0
 
   function resetMockReview() {
     setActiveMockIndex(null)
@@ -344,6 +433,8 @@ function App() {
     setExpandedSubGoal(null)
     setCustomerFeedbackOpen(false)
     setWorkOpen(false)
+    setMocksOpen(false)
+    setLinksOpen(false)
     resetMockReview()
     window.scrollTo(0, 0)
   }
@@ -352,6 +443,8 @@ function App() {
     setActiveSubGoalIndex(null)
     setCustomerFeedbackOpen(false)
     setWorkOpen(false)
+    setMocksOpen(false)
+    setLinksOpen(false)
     resetMockReview()
     window.scrollTo(0, 0)
   }
@@ -577,85 +670,126 @@ function App() {
           </section>
 
           <section className={`experience-card feedback-card ${customerFeedbackOpen ? 'is-open' : ''}`}>
-            <div className="feedback-card-head">
-              <p className="eyebrow">Customer feedback</p>
+            <div className="rail-section-head">
+              <div>
+                <p className="eyebrow">Customer feedback</p>
+                <div className="rail-counts">
+                  <span className="count-pill positive">{feedbackCounts.positive} positive</span>
+                  <span className="count-pill negative">{feedbackCounts.negative} negative</span>
+                </div>
+              </div>
               <button type="button" onClick={() => setCustomerFeedbackOpen((open) => !open)}>
-                {customerFeedbackOpen ? 'Hide' : 'Expand'}
+                {customerFeedbackOpen ? 'Hide' : 'Details'}
                 <ChevronDown size={13} />
               </button>
             </div>
-            <div className="feedback-summary">
-              {activeSubGoal.customerFeedback.slice(0, 2).map((item) => (
-                <p className={item.sentiment} key={item.text}>
-                  <span>{item.sentiment === 'positive' ? '+' : '-'}</span>
-                  <em>{item.text}</em>
-                </p>
-              ))}
-            </div>
             {customerFeedbackOpen && (
-              <div className="feedback-list">
-                {activeSubGoal.customerFeedback.map((item) => (
-                  <article className={`feedback-item ${item.sentiment}`} key={item.text}>
-                    <span>{item.sentiment === 'positive' ? '+' : '-'}</span>
-                    <p>{item.text}</p>
-                    <em>{item.respondents} people</em>
-                  </article>
-                ))}
+              <div className="feedback-expanded">
+                <p className="feedback-top-summary">{activeSubGoal.customerFeedbackSummary}</p>
+                <div className="feedback-list">
+                  {activeSubGoal.customerFeedback.slice(0, 5).map((item) => (
+                    <article className={`feedback-item ${item.sentiment}`} key={item.text}>
+                      <span>{item.sentiment === 'positive' ? '+' : '-'}</span>
+                      <p>&ldquo;{item.text}&rdquo;</p>
+                      <em>{item.respondents} people</em>
+                    </article>
+                  ))}
+                </div>
+                <a
+                  className="see-more-link"
+                  href={activeSubGoal.customerFeedbackSource.href}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  See more in {activeSubGoal.customerFeedbackSource.label}
+                  <ExternalLink size={13} />
+                </a>
               </div>
             )}
           </section>
 
           <section className={`experience-card work-card ${workOpen ? 'is-open' : ''}`}>
-            <div className="work-card-head">
-              <p className="eyebrow">Work</p>
+            <div className="rail-section-head">
+              <div>
+                <p className="eyebrow">Work</p>
+                <div className="rail-counts">
+                  <span className="count-pill">{activeWorkCount} active</span>
+                  <span className="count-pill debate">{activeSubGoal.debateItems.length} in debate</span>
+                  <span className="count-pill done">{activeSubGoal.completedWork.length} done</span>
+                </div>
+              </div>
               <button type="button" onClick={() => setWorkOpen((open) => !open)}>
-                {workOpen ? 'Hide' : 'Expand'}
+                {workOpen ? 'Hide' : 'Details'}
                 <ChevronDown size={13} />
               </button>
-            </div>
-            <div className="work-snapshot">
-              <div>
-                <span>{activeSubGoal.workInProgress.length} in progress</span>
-                <strong>{activeSubGoal.workInProgress[0].completion}%</strong>
-              </div>
-              <div>
-                <span>Completed last 2 days</span>
-                <strong>{activeSubGoal.completedWork.length}</strong>
-              </div>
             </div>
             {workOpen && (
               <>
                 <div className="work-group">
-                  <p className="eyebrow">Work in progress</p>
+                  <div className="work-group-heading">
+                    <p className="eyebrow">In debate</p>
+                    <span>{activeSubGoal.debateItems.length}</span>
+                  </div>
                   <div className="work-list">
-                    {activeSubGoal.workInProgress.map((item) => (
-                      <article className="work-item" key={item.title}>
+                    {activeSubGoal.debateItems.map((item) => (
+                      <article className="work-item debate-item" key={item.title}>
                         <div className="work-item-top">
                           <strong>{item.title}</strong>
-                          <span>{item.completion}%</span>
+                          <span className="person-pill">{item.owner}</span>
                         </div>
-                        <div className="work-progress" aria-hidden="true">
-                          <span style={{ width: `${item.completion}%` }} />
+                        <p>{item.prompt}</p>
+                        <div className="debate-footer">
+                          <span>{item.replies} replies</span>
+                          <button type="button">Join debate</button>
                         </div>
-                        <em>{item.checkedIn}</em>
                       </article>
                     ))}
                   </div>
                 </div>
 
                 <div className="work-group">
-                  <p className="eyebrow">Completed last 2 days</p>
+                  <div className="work-group-heading">
+                    <p className="eyebrow">WIP</p>
+                    <span>{activeSubGoal.workInProgress.length}</span>
+                  </div>
+                  <div className="work-list">
+                    {activeSubGoal.workInProgress.map((item) => (
+                      <article className="work-item" key={item.title}>
+                        <div className="work-item-top">
+                          <strong>{item.title}</strong>
+                          <span className="person-pill">{item.owner}</span>
+                        </div>
+                        <div className="work-progress" aria-hidden="true">
+                          <span style={{ width: `${item.completion}%` }} />
+                        </div>
+                        <div className="work-meta-line">
+                          <em>{item.checkedIn}</em>
+                          <span>{item.completion}%</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="work-group">
+                  <div className="work-group-heading">
+                    <p className="eyebrow">Done</p>
+                    <span>{activeSubGoal.completedWork.length}</span>
+                  </div>
                   <div className="work-list">
                     {activeSubGoal.completedWork.map((item) => (
                       <article className="work-item is-complete" key={item.title}>
                         <div className="work-item-top">
                           <strong>{item.title}</strong>
-                          <span>{item.completion}%</span>
+                          <span className="person-pill">{item.owner}</span>
                         </div>
                         <div className="work-progress" aria-hidden="true">
                           <span style={{ width: `${item.completion}%` }} />
                         </div>
-                        <em>{item.checkedIn}</em>
+                        <div className="work-meta-line">
+                          <em>{item.checkedIn}</em>
+                          <span>{item.completion}%</span>
+                        </div>
                       </article>
                     ))}
                   </div>
@@ -664,40 +798,66 @@ function App() {
             )}
           </section>
 
-          <section className="experience-card">
-            <p className="eyebrow">Mocks</p>
-            <div className="side-mock-list">
-              {mockCards.map((mock, index) => (
-                <button
-                  className={`side-mock ${activeMockIndex === index ? 'is-active' : ''}`}
-                  key={mock.title}
-                  onClick={() => openMockReview(index)}
-                  type="button"
-                >
-                  <div className="side-mock-preview" aria-hidden="true">
-                    <Image size={14} />
-                    <span />
-                    <span />
-                  </div>
-                  <div>
-                    <strong>{mock.title}</strong>
-                    <p>{mock.note}</p>
-                  </div>
-                </button>
-              ))}
+          <section className={`experience-card mocks-card ${mocksOpen ? 'is-open' : ''}`}>
+            <div className="rail-section-head">
+              <div>
+                <p className="eyebrow">Mocks</p>
+                <div className="rail-counts">
+                  <span className="count-pill">{mockCards.length} mocks</span>
+                </div>
+              </div>
+              <button type="button" onClick={() => setMocksOpen((open) => !open)}>
+                {mocksOpen ? 'Hide' : 'Details'}
+                <ChevronDown size={13} />
+              </button>
             </div>
+            {mocksOpen && (
+              <div className="side-mock-list">
+                {mockCards.map((mock, index) => (
+                  <button
+                    className={`side-mock ${activeMockIndex === index ? 'is-active' : ''}`}
+                    key={mock.title}
+                    onClick={() => openMockReview(index)}
+                    type="button"
+                  >
+                    <div className="side-mock-preview" aria-hidden="true">
+                      <Image size={14} />
+                      <span />
+                      <span />
+                    </div>
+                    <div>
+                      <strong>{mock.title}</strong>
+                      <p>{mock.note}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
-          <section className="experience-card">
-            <p className="eyebrow">Links</p>
-            <div className="link-list">
-              {activeSubGoal.links.map((item) => (
-                <button key={item} type="button">
-                  <Link2 size={13} />
-                  <span>{item}</span>
-                </button>
-              ))}
+          <section className={`experience-card links-card ${linksOpen ? 'is-open' : ''}`}>
+            <div className="rail-section-head">
+              <div>
+                <p className="eyebrow">Links</p>
+                <div className="rail-counts">
+                  <span className="count-pill">{activeSubGoal.links.length} links</span>
+                </div>
+              </div>
+              <button type="button" onClick={() => setLinksOpen((open) => !open)}>
+                {linksOpen ? 'Hide' : 'Details'}
+                <ChevronDown size={13} />
+              </button>
             </div>
+            {linksOpen && (
+              <div className="link-list">
+                {activeSubGoal.links.map((item) => (
+                  <button key={item} type="button">
+                    <Link2 size={13} />
+                    <span>{item}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="experience-card claude-thread">
